@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus Stop Division</title>
+<style>
+:root{--navy:#21205a;--th:#cf4a00;--h:#2e8b57;--t:#1e88e5;--o:#0f7c8c;--red:#c0392b;--pur:#7b4fd6;--bg:#f4f7fd;--card:#ffffff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--navy);padding:10px}
+h1{font-size:20px;margin:0 0 6px;text-align:center}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:8px}
+button,select,input{font-family:inherit;font-size:15px;border-radius:10px;border:2px solid var(--navy);padding:6px 12px;background:#fff;color:var(--navy)}
+button{cursor:pointer;font-weight:bold}
+button.primary{background:var(--pur);border-color:var(--pur);color:#fff}
+input{width:64px;text-align:center}
+.msg{display:flex;gap:10px;align-items:center;background:#f3ecff;border:3px solid var(--pur);border-radius:16px;padding:8px 12px;margin:6px auto;max-width:900px;font-size:17px;min-height:58px}
+.msg .pp{font-size:32px}
+.board{background:var(--card);border:3px solid var(--navy);border-radius:18px;padding:10px 12px 16px;max-width:900px;margin:8px auto}
+.sum{display:flex;justify-content:center;align-items:flex-end;gap:0}
+.divisor{font-size:54px;font-weight:bold;color:var(--red);padding:0 14px 0 6px;align-self:flex-end;margin-bottom:8px}
+.cols{display:flex;gap:0;border-left:6px solid var(--navy);border-top:6px solid var(--navy);border-top-left-radius:10px;padding-left:8px}
+.col{width:260px;min-width:0;padding:0 6px;text-align:center}
+.ph{font-size:13px;font-weight:bold;color:#fff;border-radius:8px;padding:2px 0;margin:4px 0}
+.q{height:60px;font-size:46px;font-weight:bold;color:var(--navy);display:flex;align-items:flex-end;justify-content:center}
+.q.zero{opacity:.35}
+.dig{font-size:54px;font-weight:bold;line-height:1.1}
+.zone{min-height:150px;border:3px dashed transparent;border-radius:12px;padding:6px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-content:flex-start}
+.zone.active{border-color:#e6b800;background:#fffbe6}
+.zone.drop{border-color:var(--pur);background:#f3ecff}
+.ct{width:24px;height:24px;border-radius:50%;border:3px solid rgba(0,0,0,.25);display:inline-block}
+.zone.active .ct.loose{cursor:pointer;box-shadow:0 0 0 3px #ffe58a}
+.ct.new{animation:pop .5s}
+.ct.left{border-color:var(--red);border-width:4px;cursor:grab;box-shadow:0 0 0 0 rgba(192,57,43,.6);animation:glow 1.2s infinite}
+@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.4)}100%{transform:scale(1)}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(192,57,43,.6)}100%{box-shadow:0 0 0 10px rgba(192,57,43,0)}}
+.grp{display:inline-flex;flex-wrap:wrap;gap:3px;border:3px solid var(--navy);border-radius:12px;padding:4px;background:#fff;max-width:80px;justify-content:center}
+.grp .ct{width:18px;height:18px;border-width:2px}
+.pick{font-size:12px;color:#666;margin-top:2px}
+.rem{font-size:15px;font-weight:bold;color:var(--red);min-height:22px}
+.ans{text-align:center;font-size:20px;margin-top:10px;min-height:56px}
+.ans b{color:#0b6e4f}
+.legend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.dotl{width:14px;height:14px;border-radius:50%;display:inline-block}
+@media(max-width:700px){.col{width:30vw}.dig{font-size:40px}.divisor{font-size:40px}}
+</style>
+</head>
+<body>
+<h1>🚌 Bus Stop Division</h1>
+<div class="bar">
+  <label>Level
+    <select id="lvl"><option value="1">2-digit, no remainder</option><option value="2">2-digit, remainder</option><option value="3">3-digit, no remainder</option><option value="4">3-digit, remainder</option></select>
+  </label>
+  <button class="primary" id="newb">🎲 New sum</button>
+  <span>or type your own:</span>
+  <input id="a" inputmode="numeric" maxlength="3" value="64" aria-label="dividend"> ÷ <input id="b" inputmode="numeric" maxlength="1" value="4" aria-label="divisor">
+  <button id="go">Go</button>
+  <button id="restart">↺ Restart</button>
+</div>
+<div class="msg"><span class="pp">🐼</span><span id="msg"></span></div>
+<div class="board">
+  <div class="sum"><div class="divisor" id="dv"></div><div class="cols" id="cols"></div></div>
+  <div class="ans" id="ans"></div>
+  <div class="legend"><span><i class="dotl" style="background:var(--h)"></i>hundreds</span><span><i class="dotl" style="background:var(--t)"></i>tens</span><span><i class="dotl" style="background:var(--o)"></i>ones</span><span><i class="dotl" style="background:#fff;border:3px solid var(--red)"></i>left over</span></div>
+</div>
+<script>
+const PV={0:['Ones','--o'],1:['Tens','--t'],2:['Hundreds','--h']};
+let S;
+const $=id=>document.getElementById(id);
+function colour(i){return 'var('+PV[S.n-1-i][1]+')'}
+function newGame(a,b){
+  const ds=String(a).split('').map(Number);
+  S={a,b,ds,n:ds.length,ci:0,carried:ds.map(()=>0),q:ds.map(()=>null),phase:'group',left:0,groups:0,done:false,rem:0};
+  render();
+}
+function total(i){return S.ds[i]+10*S.carried[i]}
+function say(t){$('msg').innerHTML=t}
+function hint(){
+  const d=S.b;
+  if(S.done)return;
+  if(S.phase==='group'){
+    const t=total(S.ci);
+    say(`Click the counters to make <b>groups of ${d}</b>. You have <b>${t}</b> ${PV[S.n-1-S.ci][0].toLowerCase()} counter${t==1?'':'s'} to share into groups of ${d}.`);
+  }else if(S.phase==='carry'){
+    say(`You made <b>${S.groups}</b> group${S.groups==1?'':'s'}. <b>${S.left}</b> counter${S.left==1?' is':'s are'} left over. Drag ${S.left==1?'it':'each one'} to the next place (or click it). Watch what happens! 🎇`);
+  }
+}
+function render(){
+  $('dv').textContent=S.b;
+  const wrap=$('cols');wrap.innerHTML='';
+  for(let i=0;i<S.n;i++){
+    const c=document.createElement('div');c.className='col';
+    const q=document.createElement('div');q.className='q';
+    if(S.q[i]!==null){q.textContent=S.q[i];if(S.q[i]===0&&S.q.slice(0,i).every(v=>v===0))q.classList.add('zero')}
+    c.appendChild(q);
+    const ph=document.createElement('div');ph.className='ph';ph.style.background=colour(i);ph.textContent=PV[S.n-1-i][0];c.appendChild(ph);
+    const dg=document.createElement('div');dg.className='dig';dg.textContent=S.ds[i];c.appendChild(dg);
+    const z=document.createElement('div');z.className='zone';z.dataset.i=i;
+    const active=(i===S.ci&&!S.done);
+    if(active&&S.phase==='group')z.classList.add('active');
+    // content
+    if(i<S.ci||(i===S.ci&&S.phase==='carry'&&false)){}
+    if(i===S.ci||i<S.ci){
+      const t=total(i);
+      if(i<S.ci||S.phase==='carry'||S.done&&i===S.ci){
+        // grouped view
+        const gi=(i===S.ci)?S.groups:Math.floor(total(i)/S.b);
+        const li=(i===S.ci)?S.left:total(i)%S.b;
+        for(let g=0;g<gi;g++){const gp=document.createElement('span');gp.className='grp';for(let k=0;k<S.b;k++){const e=document.createElement('i');e.className='ct';e.style.background=colour(i);gp.appendChild(e)}z.appendChild(gp)}
+        const leftNow=(i===S.ci&&S.phase==='carry')?S.left:(i<S.ci||S.done?0:0);
+        const leftShow=(i===S.ci&&S.phase==='carry')?S.left:(i===S.ci&&S.done?S.rem:0);
+        for(let k=0;k<leftShow;k++){const e=document.createElement('i');e.className='ct left';e.style.background=colour(i);
+          if(S.phase==='carry'){e.draggable=true;e.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text','x');S.dragging=true});e.addEventListener('click',()=>moveLeft())}
+          z.appendChild(e)}
+      }else{
+        for(let k=0;k<t;k++){const e=document.createElement('i');e.className='ct loose'+(k>=S.ds[i]?' new':'');e.style.background=colour(i);e.addEventListener('click',()=>makeGroups());z.appendChild(e)}
+      }
+    }else{
+      // future column: show its own digit's counters (plus any carried in)
+      const t=total(i);
+      for(let k=0;k<t;k++){const e=document.createElement('i');e.className='ct'+(k>=S.ds[i]?' new':'');e.style.background=colour(i);z.appendChild(e)}
+    }
+    if(i===S.ci+1&&S.phase==='carry'){
+      z.addEventListener('dragover',ev=>{ev.preventDefault();z.classList.add('drop')});
+      z.addEventListener('dragleave',()=>z.classList.remove('drop'));
+      z.addEventListener('drop',ev=>{ev.preventDefault();z.classList.remove('drop');moveLeft()});
+      z.title='Drop the counter here';z.style.borderColor='#c7b3f2';
+    }
+    c.appendChild(z);
+    const pick=document.createElement('div');pick.className='pick';
+    if(i===S.ci&&S.phase==='group'&&!S.done)pick.textContent='👆 click a counter';
+    c.appendChild(pick);
+    wrap.appendChild(c);
+  }
+  $('ans').innerHTML='';
+  if(S.done){
+    const qs=S.q.join('').replace(/^0+(?=\d)/,'');
+    const r=S.rem;
+    const check=r? `${qs} × ${S.b} = ${Number(qs)*S.b}, and ${Number(qs)*S.b} + ${r} = ${S.a} ✅` : `${qs} × ${S.b} = ${Number(qs)*S.b} ✅`;
+    $('ans').innerHTML=`${S.a} ÷ ${S.b} = <b>${qs}${r?' remainder '+r:''}</b><br><span style="font-size:15px">Check: ${check}</span>`;
+    say(`🎉 Well done! ${r?`There are <b>${r}</b> counters left over, so the answer has a remainder.`:'No counters left over, so there is no remainder.'} Try a new sum!`);
+  }else hint();
+}
+function makeGroups(){
+  if(S.phase!=='group'||S.done)return;
+  const t=total(S.ci),d=S.b;
+  S.groups=Math.floor(t/d);S.left=t%d;S.q[S.ci]=S.groups;
+  const last=S.ci===S.n-1;
+  if(S.left===0&&!last){S.phase='group';render();groupedPause();return}
+  if(last){S.done=true;S.rem=S.left;S.phase='done';render();return}
+  S.phase='carry';render();
+}
+function groupedPause(){
+  // all counters grouped, nothing left: show it, then move on
+  const groups=S.groups;
+  say(`${groups} group${groups==1?'':'s'} of ${S.b} and <b>nothing left over</b>! 🎉 Moving to the next place...`);
+  const keep={ci:S.ci};
+  S.phase='pause';
+  // show grouped view for this column
+  const cols=$('cols').children[S.ci].querySelector('.zone');cols.innerHTML='';cols.classList.remove('active');
+  for(let g=0;g<groups;g++){const gp=document.createElement('span');gp.className='grp';for(let k=0;k<S.b;k++){const e=document.createElement('i');e.className='ct';e.style.background=colour(S.ci);gp.appendChild(e)}cols.appendChild(gp)}
+  $('cols').children[S.ci].querySelector('.q').textContent=S.q[S.ci];
+  setTimeout(()=>{S.ci++;S.groups=0;S.left=0;S.phase='group';render()},1400);
+}
+function moveLeft(){
+  if(S.phase!=='carry')return;
+  S.left--;S.carried[S.ci+1]++;
+  if(S.left===0){
+    say(`Each counter turned into <b>10</b> counters in the next place. Now ${PV[S.n-2-S.ci][0].toLowerCase()}: <b>${total(S.ci+1)}</b> counters. 🎇`);
+    S.ci++;S.groups=0;S.phase='group';render();
+    say(`Each counter turned into <b>10</b> counters in the next place! You now have <b>${total(S.ci)}</b> counters. Click them to make groups of ${S.b}.`);
+  }else{render()}
+}
+function gen(l){
+  const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  for(let k=0;k<500;k++){
+    const d=r(2,9);let a;
+    if(l<=2){a=r(20,99)}else{a=r(100,999)}
+    const rem=a%d;
+    if((l==1||l==3)&&rem!==0)continue;
+    if((l==2||l==4)&&rem===0)continue;
+    if(String(a)[0]>=d&&l>=1&&Math.random()<.4)continue;
+    return [a,d];
+  }
+  return [64,4];
+}
+$('newb').onclick=()=>{const [a,b]=gen(+$('lvl').value);$('a').value=a;$('b').value=b;newGame(a,b)};
+$('go').onclick=()=>{const a=parseInt($('a').value),b=parseInt($('b').value);if(!(a>=10&&a<=999&&b>=2&&b<=9)){say('Type a number from 10 to 999, ÷ a number from 2 to 9.');return}newGame(a,b)};
+$('restart').onclick=()=>newGame(S.a,S.b);
+newGame(64,4);
+</script>
+</body>
+</html>
